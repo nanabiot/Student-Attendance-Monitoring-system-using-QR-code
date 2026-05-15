@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #151820;
+    --surface2: #1c2030;
+    --surface3: #232840;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f2ff;
+    --text2: #8b90a8;
+    --text3: #5a5f78;
+    --accent: #5b7fff;
+    --accent2: #3d5fff;
+    --accent-glow: rgba(91,127,255,0.15);
+    --green: #22d3a0;
+    --green-bg: rgba(34,211,160,0.1);
+    --amber: #f5a623;
+    --amber-bg: rgba(245,166,35,0.1);
+    --red: #ff5a5a;
+    --red-bg: rgba(255,90,90,0.1);
+    --purple: #b87fff;
+    --purple-bg: rgba(184,127,255,0.1);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Instrument Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+  h1,h2,h3,h4 { font-family: 'Syne', sans-serif; }
+  code, .mono { font-family: 'DM Mono', monospace; }
+
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 240px; background: var(--surface); border-right: 1px solid var(--border); padding: 0; display: flex; flex-direction: column; flex-shrink: 0; }
+  .main { flex: 1; overflow-y: auto; background: var(--bg); }
+  .page { display: none; padding: 32px; max-width: 1100px; }
+  .page.active { display: block; }
+
+  /* Auth page */
+  .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); position: relative; overflow: hidden; }
+  .auth-wrap::before { content: ''; position: absolute; width: 600px; height: 600px; border-radius: 50%; background: radial-gradient(circle, rgba(91,127,255,0.08) 0%, transparent 70%); top: -100px; right: -100px; pointer-events: none; }
+  .auth-box { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 40px; width: 420px; position: relative; z-index: 1; }
+  .auth-logo { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; margin-bottom: 8px; }
+  .auth-logo span { color: var(--text); }
+  .auth-tagline { color: var(--text2); font-size: 13px; margin-bottom: 32px; }
+  .auth-tabs { display: flex; gap: 4px; background: var(--bg); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 24px; }
+  .auth-tab { flex: 1; padding: 8px; text-align: center; border-radius: 6px; cursor: pointer; color: var(--text2); font-size: 13px; font-weight: 500; transition: all 0.2s; }
+  .auth-tab.active { background: var(--surface2); color: var(--text); }
+  .role-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .role-tab { flex: 1; padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); text-align: center; cursor: pointer; transition: all 0.2s; font-size: 13px; color: var(--text2); }
+  .role-tab.active { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+  .role-icon { font-size: 20px; margin-bottom: 4px; }
+
+  /* Forms */
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; font-weight: 500; letter-spacing: 0.3px; text-transform: uppercase; }
+  input, select, textarea { width: 100%; background: var(--bg); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 10px 14px; color: var(--text); font-size: 14px; font-family: inherit; transition: border-color 0.2s; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  select option { background: var(--surface); }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: var(--radius-sm); border: none; cursor: pointer; font-size: 14px; font-weight: 500; font-family: inherit; transition: all 0.2s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--border2); background: var(--surface3); }
+  .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid rgba(255,90,90,0.2); }
+  .btn-success { background: var(--green-bg); color: var(--green); border: 1px solid rgba(34,211,160,0.2); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-full { width: 100%; justify-content: center; }
+
+  /* Sidebar */
+  .sidebar-brand { padding: 24px 20px 16px; border-bottom: 1px solid var(--border); }
+  .brand-name { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+  .brand-name span { color: var(--text); }
+  .sidebar-user { padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent-glow); border: 1px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+  .user-info { display: flex; align-items: center; gap: 10px; }
+  .user-name { font-size: 13px; font-weight: 600; }
+  .user-role { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+  .sidebar-nav { padding: 12px 10px; flex: 1; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text2); font-size: 13px; font-weight: 500; transition: all 0.2s; margin-bottom: 2px; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--accent-glow); color: var(--accent); border-left: 2px solid var(--accent); }
+  .nav-icon { font-size: 16px; width: 18px; text-align: center; }
+  .nav-section { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; padding: 12px 12px 4px; }
+  .sidebar-footer { padding: 12px 10px; border-top: 1px solid var(--border); }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .stat-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 700; }
+  .stat-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text2); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); color: var(--text); }
+
+  /* Badges */
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 100px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+  .badge-blue { background: var(--accent-glow); color: var(--accent); }
+  .badge-purple { background: var(--purple-bg); color: var(--purple); }
+
+  /* Page headers */
+  .page-title { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 4px; }
+  .page-sub { color: var(--text2); font-size: 14px; margin-bottom: 28px; }
+
+  /* QR Display */
+  .qr-container { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px; text-align: center; max-width: 420px; margin: 0 auto; }
+  .qr-box { background: #fff; border-radius: 12px; padding: 16px; display: inline-block; margin: 16px auto; position: relative; }
+  .qr-expired-overlay { position: absolute; inset: 0; background: rgba(13,15,20,0.85); border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; }
+  .qr-timer { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0; }
+  .timer-bar-wrap { flex: 1; height: 4px; background: var(--surface3); border-radius: 2px; overflow: hidden; }
+  .timer-bar { height: 100%; background: var(--green); border-radius: 2px; transition: width 1s linear, background 0.5s; }
+  .timer-text { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; min-width: 40px; text-align: right; }
+  .session-info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .session-info-row:last-child { border-bottom: none; }
+  .session-key { color: var(--text2); }
+
+  /* Scanner */
+  .scanner-wrap { position: relative; width: 100%; max-width: 400px; margin: 0 auto; }
+  #video { width: 100%; border-radius: var(--radius); background: #000; display: block; }
+  .scanner-overlay { position: absolute; inset: 0; pointer-events: none; border-radius: var(--radius); }
+  .scan-corner { position: absolute; width: 32px; height: 32px; border-color: var(--accent); border-style: solid; }
+  .scan-corner.tl { top: 12px; left: 12px; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+  .scan-corner.tr { top: 12px; right: 12px; border-width: 3px 3px 0 0; border-radius: 0 4px 0 0; }
+  .scan-corner.bl { bottom: 12px; left: 12px; border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; }
+  .scan-corner.br { bottom: 12px; right: 12px; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+
+  /* Modals */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border2); border-radius: 20px; padding: 28px; width: 460px; max-width: 95vw; }
+  .modal h3 { font-size: 18px; margin-bottom: 16px; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+  /* Alerts */
+  .alert { padding: 12px 16px; border-radius: var(--radius-sm); font-size: 13px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 8px; }
+  .alert-success { background: var(--green-bg); color: var(--green); border: 1px solid rgba(34,211,160,0.2); }
+  .alert-error { background: var(--red-bg); color: var(--red); border: 1px solid rgba(255,90,90,0.2); }
+  .alert-info { background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(91,127,255,0.2); }
+
+  /* Grid layouts */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .flex-row { display: flex; gap: 12px; align-items: center; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; }
+
+  /* Class cards */
+  .class-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; cursor: pointer; transition: all 0.2s; }
+  .class-card:hover { border-color: var(--accent); background: var(--surface2); transform: translateY(-1px); }
+  .class-color-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .class-name { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .class-code { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); }
+  .class-meta { display: flex; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--text2); }
+
+  /* Session list */
+  .session-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .session-item:last-child { border-bottom: none; }
+
+  /* Attendance list for students */
+  .att-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .att-row:last-child { border-bottom: none; }
+
+  /* Toast */
+  .toast-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+  .toast { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 12px 16px; font-size: 13px; display: flex; align-items: center; gap: 8px; min-width: 200px; animation: slideIn 0.3s ease; max-width: 300px; }
+  .toast.success { border-color: rgba(34,211,160,0.3); }
+  .toast.error { border-color: rgba(255,90,90,0.3); }
+  @keyframes slideIn { from { transform: translateX(100px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* Progress */
+  .progress-bar { height: 6px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.3s; }
+
+  /* Empty states */
+  .empty { text-align: center; padding: 48px 20px; color: var(--text3); }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.4; }
+  .empty p { font-size: 13px; }
+
+  /* Divider */
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  /* Hidden util */
+  .hidden { display: none !important; }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .sidebar { width: 200px; }
+    .page { padding: 16px; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 500px) {
+    .sidebar { display: none; }
+    .page { padding: 12px; }
+  }
+  .sidebar-brand img{
+    width: 95px;
+    height: 95px;
+    align-items: center;
+}
+
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- AUTH PAGE -->
+<div id="authPage" class="auth-wrap">
+  <div class="auth-box">
+    <div class="auth-logo">Attend<span>Track</span></div>
+    <p class="auth-tagline">QR-powered attendance management system</p>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchAuthTab('login')">Sign In</div>
+      <div class="auth-tab" onclick="switchAuthTab('register')">Register</div>
+    </div>
+
+    <!-- Login Form -->
+    <div id="loginForm">
+      <div id="loginAlert"></div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="loginEmail" placeholder="you@school.edu">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="••••••••">
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">Sign In</button>
+    </div>
+
+    <!-- Register Form -->
+    <div id="registerForm" class="hidden">
+      <div id="registerAlert"></div>
+      <div class="role-tabs">
+        <div class="role-tab active" onclick="selectRole('teacher')" id="roleTeacher">
+          <div class="role-icon"></div>
+          <div>Teacher</div>
+        </div>
+        <div class="role-tab" onclick="selectRole('student')" id="roleStudent">
+          <div class="role-icon"></div>
+          <div>Student</div>
+        </div>
+      </div>
+      <input type="hidden" id="registerRole" value="teacher">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="regName" placeholder="Your full name">
+      </div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="regEmail" placeholder="you@school.edu">
+      </div>
+      <div class="form-group" id="regStudentIdGroup" style="display:none">
+        <label>Student ID</label>
+        <input type="text" id="regStudentId" placeholder="e.g. STU-2024-001">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="regPassword" placeholder="At least 6 characters">
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doRegister()">Create Account</button>
+    </div>
+
+    <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border); font-size:12px; color:var(--text3);">
+      Demo accounts — Teacher: <span class="mono">teacher@demo.com</span> / <span class="mono">demo123</span><br>
+      Student: <span class="mono">student@demo.com</span> / <span class="mono">demo123</span>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="appPage" class="app hidden">
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <img src="download.png" alt="NEMSU Logo">
+      <div class="brand-name">NEM<span>SU</span></div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-info">
+        <div class="user-avatar" id="sidebarAvatar">?</div>
+        <div>
+          <div class="user-name" id="sidebarName">User</div>
+          <div class="user-role" id="sidebarRole">role</div>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-nav" id="sidebarNav"></div>
+    <div class="sidebar-footer">
+      <div class="nav-item" onclick="doLogout()">
+        <span class="nav-icon"></span>Sign Out
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main">
+    <!-- TEACHER PAGES -->
+    <div class="page" id="page-dashboard">
+      <div class="page-title">Dashboard</div>
+      <div class="page-sub" id="dashGreeting">Welcome back</div>
+      <div class="stat-grid" id="dashStats"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 style="font-size:15px;">Recent Sessions</h3>
+            <button class="btn btn-sm btn-secondary" onclick="navigate('page-sessions')">View All</button>
+          </div>
+          <div id="recentSessions"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 style="font-size:15px;">My Classes</h3>
+            <button class="btn btn-sm btn-secondary" onclick="navigate('page-classes')">View All</button>
+          </div>
+          <div id="recentClasses"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-classes">
+      <div class="flex-between" style="margin-bottom:8px;">
+        <div>
+          <div class="page-title">Classes</div>
+          <div class="page-sub">Manage your courses and enrollments</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('createClassModal')">+ New Class</button>
+      </div>
+      <div id="classesList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:16px;"></div>
+    </div>
+
+    <div class="page" id="page-class-detail">
+      <button class="btn btn-secondary btn-sm" onclick="navigate('page-classes')" style="margin-bottom:16px;">← Back</button>
+      <div class="flex-between" style="margin-bottom:8px;">
+        <div>
+          <div class="page-title" id="classDetailName">Class Name</div>
+          <div class="page-sub" id="classDetailCode">CODE • 0 students</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" onclick="startSession()">▶ Start Session</button>
+          <button class="btn btn-secondary" onclick="openEnrollModal()">+ Enroll Student</button>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:20px;">
+        <div class="card">
+          <div class="card-header"><h3 style="font-size:14px;">Enrolled Students</h3></div>
+          <div id="enrolledStudentsList"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3 style="font-size:14px;">Sessions</h3></div>
+          <div id="classSessionsList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-sessions">
+      <div class="page-title">Sessions</div>
+      <div class="page-sub">All attendance sessions across your classes</div>
+      <div class="card">
+        <div class="table-wrap">
+          <table id="sessionsTable">
+            <thead><tr><th>Class</th><th>Started</th><th>Status</th><th>Present</th><th>Actions</th></tr></thead>
+            <tbody id="sessionsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-qr">
+      <button class="btn btn-secondary btn-sm" onclick="stopSessionAndGoBack()" style="margin-bottom:20px;">← End Session</button>
+      <div class="qr-container" id="qrContainer">
+        <h2 style="font-size:18px; margin-bottom:4px;" id="qrClassName">Class Name</h2>
+        <p style="font-size:13px; color:var(--text2); margin-bottom:16px;" id="qrSessionDate"></p>
+        <div style="display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:12px;">
+          <span class="badge badge-green" id="qrStatus">● ACTIVE</span>
+          <span style="font-size:12px; color:var(--text2);">Students: scan below to mark attendance</span>
+        </div>
+        <div class="qr-box">
+          <div id="qrCode"></div>
+          <div class="qr-expired-overlay hidden" id="qrExpiredOverlay">
+            <div style="color:#fff; font-size:32px;"></div>
+            <div style="color:#fff; font-size:13px; font-weight:600;">Refreshing...</div>
+          </div>
+        </div>
+        <div class="qr-timer" style="padding:0 8px;">
+          <div class="timer-bar-wrap"><div class="timer-bar" id="timerBar" style="width:100%"></div></div>
+          <div class="timer-text" id="timerText">5:00</div>
+        </div>
+        <p style="font-size:11px; color:var(--text3); margin-top:4px;">QR refreshes every 5 minutes</p>
+        <div class="divider"></div>
+        <div id="sessionInfoRows"></div>
+        <div style="margin-top:12px;">
+          <div style="font-size:12px; color:var(--text2); margin-bottom:8px;">Present so far:</div>
+          <div id="presentList" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-attendance">
+      <div class="page-title">Attendance Records</div>
+      <div class="page-sub">View, filter, and export attendance data</div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="flex-row" style="flex-wrap:wrap; gap:10px;">
+          <select id="filterClass" onchange="renderAttendancePage()" style="width:auto; flex:1; min-width:140px;">
+            <option value="">All Classes</option>
+          </select>
+          <select id="filterSession" onchange="renderAttendancePage()" style="width:auto; flex:1; min-width:160px;">
+            <option value="">All Sessions</option>
+          </select>
+          <button class="btn btn-secondary" onclick="exportCSV()">⬇ Export CSV</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Student</th><th>Class</th><th>Session Date</th><th>Scanned At</th><th>Status</th></tr></thead>
+            <tbody id="attendanceTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDENT PAGES -->
+    <div class="page" id="page-student-dashboard">
+      <div class="page-title">My Dashboard</div>
+      <div class="page-sub" id="studentGreeting">Welcome</div>
+      <div class="stat-grid" id="studentStats"></div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <h3 style="font-size:15px;">My Classes</h3>
+        </div>
+        <div id="studentClassesList"></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3 style="font-size:15px;">Recent Attendance</h3>
+        </div>
+        <div id="studentRecentAtt"></div>
+      </div>
+    </div>
+
+    <div class="page" id="page-scanner">
+      <div class="page-title">Scan QR Code</div>
+      <div class="page-sub">Point your camera at the teacher's QR code</div>
+      <div style="max-width:420px;">
+        <div id="scannerAlert"></div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="scanner-wrap">
+            <video id="video" autoplay playsinline muted></video>
+            <div class="scanner-overlay">
+              <div class="scan-corner tl"></div>
+              <div class="scan-corner tr"></div>
+              <div class="scan-corner bl"></div>
+              <div class="scan-corner br"></div>
+            </div>
+          </div>
+          <div style="margin-top:12px; text-align:center;">
+            <button class="btn btn-primary" id="startCamBtn" onclick="startCamera()">📷 Start Camera</button>
+            <button class="btn btn-secondary hidden" id="stopCamBtn" onclick="stopCamera()">Stop Camera</button>
+          </div>
+        </div>
+        <div class="card">
+          <div style="font-size:13px; color:var(--text2); margin-bottom:10px;">Or enter token manually:</div>
+          <div class="flex-row">
+            <input type="text" id="manualToken" placeholder="Paste token here" style="flex:1;">
+            <button class="btn btn-primary" onclick="submitManualToken()">Submit</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-my-attendance">
+      <div class="page-title">My Attendance History</div>
+      <div class="page-sub">Your full attendance record across all classes</div>
+      <div class="stat-grid" id="myAttStats"></div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Class</th><th>Session Date</th><th>Scanned At</th><th>Status</th></tr></thead>
+            <tbody id="myAttTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- MODALS -->
+<div class="modal-bg" id="createClassModal">
+  <div class="modal">
+    <h3>Create New Class</h3>
+    <div class="form-group">
+      <label>Class Name</label>
+      <input type="text" id="newClassName" placeholder="e.g. Introduction to Computer Science">
+    </div>
+    <div class="form-group">
+      <label>Class Code</label>
+      <input type="text" id="newClassCode" placeholder="e.g. CS101">
+    </div>
+    <div class="form-group">
+      <label>Description (optional)</label>
+      <input type="text" id="newClassDesc" placeholder="Brief description">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('createClassModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="createClass()">Create Class</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="enrollModal">
+  <div class="modal">
+    <h3>Enroll Student</h3>
+    <div class="form-group">
+      <label>Select Student</label>
+      <select id="enrollStudentSelect"></select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('enrollModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="enrollStudent()">Enroll</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="sessionDetailModal">
+  <div class="modal">
+    <h3 id="sessionDetailTitle">Session Detail</h3>
+    <div id="sessionDetailContent"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('sessionDetailModal')">Close</button>
+      <button class="btn btn-success" onclick="exportSessionCSV()">⬇ Export CSV</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+// =========================================
+// DATA STORE (localStorage-backed)
+// =========================================
+const DB = {
+  get: k => { try { return JSON.parse(localStorage.getItem('at_'+k)) || null; } catch { return null; } },
+  set: (k,v) => localStorage.setItem('at_'+k, JSON.stringify(v)),
+  del: k => localStorage.removeItem('at_'+k)
+};
+
+function getAll(k) { return DB.get(k) || []; }
+function saveAll(k,v) { DB.set(k,v); }
+
+// =========================================
+// SEED DEMO DATA
+// =========================================
+function initDemoData() {
+  if (DB.get('seeded')) return;
+  const users = [
+    { id: 'u1', name: 'Dr. Sarah Mitchell', email: 'teacher@demo.com', password: 'demo123', role: 'teacher' },
+    { id: 'u2', name: 'Alex Johnson', email: 'student@demo.com', password: 'demo123', role: 'student', studentId: 'STU-2024-001' },
+    { id: 'u3', name: 'Maria Santos', email: 'maria@demo.com', password: 'demo123', role: 'student', studentId: 'STU-2024-002' },
+    { id: 'u4', name: 'James Chen', email: 'james@demo.com', password: 'demo123', role: 'student', studentId: 'STU-2024-003' }
+  ];
+  const classes = [
+    { id: 'c1', name: 'Introduction to Computer Science', code: 'CS101', desc: 'Fundamentals of programming', teacherId: 'u1', color: '#5b7fff' },
+    { id: 'c2', name: 'Data Structures & Algorithms', code: 'CS201', desc: 'Advanced data organization', teacherId: 'u1', color: '#22d3a0' },
+    { id: 'c3', name: 'Web Development', code: 'WD301', desc: 'HTML, CSS, and JavaScript', teacherId: 'u1', color: '#b87fff' }
+  ];
+  const enrollments = [
+    { id: 'e1', classId: 'c1', studentId: 'u2' },
+    { id: 'e2', classId: 'c1', studentId: 'u3' },
+    { id: 'e3', classId: 'c1', studentId: 'u4' },
+    { id: 'e4', classId: 'c2', studentId: 'u2' },
+    { id: 'e5', classId: 'c2', studentId: 'u3' },
+    { id: 'e6', classId: 'c3', studentId: 'u4' }
+  ];
+  const now = Date.now();
+  const sessions = [
+    { id: 's1', classId: 'c1', teacherId: 'u1', createdAt: now - 86400000*2, status: 'closed', token: null, tokenExpiry: null },
+    { id: 's2', classId: 'c1', teacherId: 'u1', createdAt: now - 86400000, status: 'closed', token: null, tokenExpiry: null },
+    { id: 's3', classId: 'c2', teacherId: 'u1', createdAt: now - 86400000*3, status: 'closed', token: null, tokenExpiry: null }
+  ];
+  const attendance = [
+    { id: 'a1', sessionId: 's1', studentId: 'u2', classId: 'c1', scannedAt: now - 86400000*2 + 300000, status: 'present' },
+    { id: 'a2', sessionId: 's1', studentId: 'u3', classId: 'c1', scannedAt: now - 86400000*2 + 420000, status: 'present' },
+    { id: 'a3', sessionId: 's2', studentId: 'u2', classId: 'c1', scannedAt: now - 86400000 + 180000, status: 'present' },
+    { id: 'a4', sessionId: 's2', studentId: 'u4', classId: 'c1', scannedAt: now - 86400000 + 900000, status: 'late' },
+    { id: 'a5', sessionId: 's3', studentId: 'u2', classId: 'c2', scannedAt: now - 86400000*3 + 200000, status: 'present' }
+  ];
+  saveAll('users', users);
+  saveAll('classes', classes);
+  saveAll('enrollments', enrollments);
+  saveAll('sessions', sessions);
+  saveAll('attendance', attendance);
+  DB.set('seeded', true);
+}
+initDemoData();
+
+// =========================================
+// AUTH
+// =========================================
+let currentUser = DB.get('currentUser');
+const COLORS = ['#5b7fff','#22d3a0','#b87fff','#f5a623','#ff5a5a','#4ecdc4'];
+
+function uid() { return '_' + Math.random().toString(36).slice(2,10); }
+function genToken() { return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + Date.now().toString(36); }
+
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (tab==='login'&&i===0)||(tab==='register'&&i===1)));
+  document.getElementById('loginForm').classList.toggle('hidden', tab!=='login');
+  document.getElementById('registerForm').classList.toggle('hidden', tab!=='register');
+}
+
+function selectRole(role) {
+  document.getElementById('registerRole').value = role;
+  document.getElementById('roleTeacher').classList.toggle('active', role==='teacher');
+  document.getElementById('roleStudent').classList.toggle('active', role==='student');
+  document.getElementById('regStudentIdGroup').style.display = role==='student' ? 'block' : 'none';
+}
+
+function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pwd = document.getElementById('loginPassword').value;
+  const users = getAll('users');
+  const user = users.find(u => u.email===email && u.password===pwd);
+  if (!user) { showAlert('loginAlert','Invalid email or password','error'); return; }
+  currentUser = user;
+  DB.set('currentUser', user);
+  launchApp();
+}
+
+function doRegister() {
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pwd = document.getElementById('regPassword').value;
+  const role = document.getElementById('registerRole').value;
+  const studentId = document.getElementById('regStudentId').value.trim();
+  if (!name||!email||!pwd) { showAlert('registerAlert','Please fill all fields','error'); return; }
+  if (pwd.length < 6) { showAlert('registerAlert','Password must be at least 6 characters','error'); return; }
+  const users = getAll('users');
+  if (users.find(u => u.email===email)) { showAlert('registerAlert','Email already registered','error'); return; }
+  const user = { id: uid(), name, email, password: pwd, role, studentId: studentId||'' };
+  users.push(user);
+  saveAll('users', users);
+  currentUser = user;
+  DB.set('currentUser', user);
+  launchApp();
+}
+
+function doLogout() {
+  stopCamera();
+  stopQRTimer();
+  currentUser = null;
+  DB.del('currentUser');
+  document.getElementById('appPage').classList.add('hidden');
+  document.getElementById('authPage').classList.remove('hidden');
+  document.getElementById('loginEmail').value='';
+  document.getElementById('loginPassword').value='';
+}
+
+// =========================================
+// APP NAVIGATION
+// =========================================
+const TEACHER_NAV = [
+  { page:'page-dashboard', icon:'', label:'Dashboard' },
+  { page:'page-classes', icon:'', label:'Classes' },
+  { page:'page-sessions', icon:'', label:'Sessions' },
+  { page:'page-attendance', icon:'', label:'Attendance' }
+];
+const STUDENT_NAV = [
+  { page:'page-student-dashboard', icon:'', label:'Dashboard' },
+  { page:'page-scanner', icon:'📷', label:'Scan QR' },
+  { page:'page-my-attendance', icon:'', label:'My Attendance' }
+];
+
+function launchApp() {
+  document.getElementById('authPage').classList.add('hidden');
+  document.getElementById('appPage').classList.remove('hidden');
+  const avatar = currentUser.name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase();
+  document.getElementById('sidebarAvatar').textContent = avatar;
+  document.getElementById('sidebarName').textContent = currentUser.name;
+  document.getElementById('sidebarRole').textContent = currentUser.role;
+  buildNav();
+  const defaultPage = currentUser.role==='teacher' ? 'page-dashboard' : 'page-student-dashboard';
+  navigate(defaultPage);
+}
+
+function buildNav() {
+  const nav = currentUser.role==='teacher' ? TEACHER_NAV : STUDENT_NAV;
+  const html = nav.map(n => `<div class="nav-item" id="nav-${n.page}" onclick="navigate('${n.page}')">
+    <span class="nav-icon">${n.icon}</span>${n.label}
+  </div>`).join('');
+  document.getElementById('sidebarNav').innerHTML = html;
+}
+
+function navigate(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const page = document.getElementById(pageId);
+  if (page) page.classList.add('active');
+  const navItem = document.getElementById('nav-'+pageId);
+  if (navItem) navItem.classList.add('active');
+  // Render page
+  switch(pageId) {
+    case 'page-dashboard': renderTeacherDashboard(); break;
+    case 'page-classes': renderClasses(); break;
+    case 'page-sessions': renderSessions(); break;
+    case 'page-attendance': renderAttendancePage(); break;
+    case 'page-student-dashboard': renderStudentDashboard(); break;
+    case 'page-scanner': initScanner(); break;
+    case 'page-my-attendance': renderMyAttendance(); break;
+  }
+}
+
+// =========================================
+// TEACHER DASHBOARD
+// =========================================
+function renderTeacherDashboard() {
+  const classes = getAll('classes').filter(c => c.teacherId===currentUser.id);
+  const sessions = getAll('sessions').filter(s => s.teacherId===currentUser.id);
+  const attendance = getAll('attendance');
+  const enrollments = getAll('enrollments');
+  const totalStudents = new Set(enrollments.filter(e => classes.find(c=>c.id===e.classId)).map(e=>e.studentId)).size;
+  const todaySessions = sessions.filter(s => new Date(s.createdAt).toDateString()===new Date().toDateString());
+
+  document.getElementById('dashGreeting').textContent = `Good ${getTimeOfDay()}, ${currentUser.name.split(' ')[0]} 👋`;
+  document.getElementById('dashStats').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total Classes</div><div class="stat-value" style="color:var(--accent)">${classes.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Total Students</div><div class="stat-value" style="color:var(--green)">${totalStudents}</div></div>
+    <div class="stat-card"><div class="stat-label">All Sessions</div><div class="stat-value" style="color:var(--purple)">${sessions.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Today's Sessions</div><div class="stat-value" style="color:var(--amber)">${todaySessions.length}</div></div>
+  `;
+
+  const recentSess = [...sessions].sort((a,b)=>b.createdAt-a.createdAt).slice(0,4);
+  document.getElementById('recentSessions').innerHTML = recentSess.length ? recentSess.map(s => {
+    const cls = classes.find(c=>c.id===s.classId);
+    const count = attendance.filter(a=>a.sessionId===s.id).length;
+    return `<div class="session-item">
+      <div>
+        <div style="font-size:13px;font-weight:500;">${cls?.name||'Unknown'}</div>
+        <div style="font-size:11px;color:var(--text3);">${fmtDate(s.createdAt)}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:12px;color:var(--text2);">${count} present</span>
+        <span class="badge ${s.status==='active'?'badge-green':'badge-blue'}">${s.status}</span>
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty"><p>No sessions yet</p></div>';
+
+  const recentCls = classes.slice(0,4);
+  document.getElementById('recentClasses').innerHTML = recentCls.length ? recentCls.map(c => {
+    const enrolled = enrollments.filter(e=>e.classId===c.id).length;
+    return `<div class="session-item">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="class-color-dot" style="background:${c.color}"></div>
+        <div>
+          <div style="font-size:13px;font-weight:500;">${c.name}</div>
+          <div style="font-size:11px;color:var(--text3);">${c.code}</div>
+        </div>
+      </div>
+      <span style="font-size:12px;color:var(--text2);">${enrolled} students</span>
+    </div>`;
+  }).join('') : '<div class="empty"><p>No classes yet</p></div>';
+}
+
+// =========================================
+// CLASSES
+// =========================================
+let currentClassId = null;
+
+function renderClasses() {
+  const classes = getAll('classes').filter(c=>c.teacherId===currentUser.id);
+  const enrollments = getAll('enrollments');
+  const el = document.getElementById('classesList');
+  if (!classes.length) {
+    el.innerHTML = `<div class="empty" style="grid-column:1/-1;"><div class="empty-icon">📚</div><p>No classes yet. Create your first class!</p></div>`;
+    return;
+  }
+  el.innerHTML = classes.map(c => {
+    const enrolled = enrollments.filter(e=>e.classId===c.id).length;
+    const sessions = getAll('sessions').filter(s=>s.classId===c.id).length;
+    return `<div class="class-card" onclick="openClassDetail('${c.id}')">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+        <div class="class-color-dot" style="background:${c.color}; width:12px; height:12px;"></div>
+        <span class="class-code">${c.code}</span>
+      </div>
+      <div class="class-name">${c.name}</div>
+      <div style="font-size:12px;color:var(--text3);margin-top:2px;">${c.desc||'No description'}</div>
+      <div class="class-meta">
+        <span> ${enrolled} students</span>
+        <span> ${sessions} sessions</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function createClass() {
+  const name = document.getElementById('newClassName').value.trim();
+  const code = document.getElementById('newClassCode').value.trim().toUpperCase();
+  const desc = document.getElementById('newClassDesc').value.trim();
+  if (!name||!code) { toast('Fill class name and code','error'); return; }
+  const classes = getAll('classes');
+  if (classes.find(c=>c.code===code && c.teacherId===currentUser.id)) { toast('Class code already used','error'); return; }
+  const color = COLORS[classes.length % COLORS.length];
+  classes.push({ id: uid(), name, code, desc, teacherId: currentUser.id, color, createdAt: Date.now() });
+  saveAll('classes', classes);
+  document.getElementById('newClassName').value='';
+  document.getElementById('newClassCode').value='';
+  document.getElementById('newClassDesc').value='';
+  closeModal('createClassModal');
+  renderClasses();
+  toast('Class created!','success');
+}
+
+function openClassDetail(classId) {
+  currentClassId = classId;
+  const cls = getAll('classes').find(c=>c.id===classId);
+  const enrollments = getAll('enrollments').filter(e=>e.classId===classId);
+  const users = getAll('users');
+  document.getElementById('classDetailName').textContent = cls.name;
+  document.getElementById('classDetailCode').textContent = `${cls.code} • ${enrollments.length} students`;
+  // Enrolled students
+  const studentsList = enrollments.map(e => {
+    const u = users.find(u=>u.id===e.studentId);
+    if (!u) return '';
+    const attCount = getAll('attendance').filter(a=>a.studentId===u.id&&a.classId===classId).length;
+    return `<div class="att-row">
+      <div>
+        <div style="font-size:13px;font-weight:500;">${u.name}</div>
+        <div style="font-size:11px;color:var(--text3);">${u.studentId||u.email}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:12px;color:var(--text2);">${attCount} sessions</span>
+        <button class="btn btn-sm btn-danger" onclick="removeEnrollment('${e.id}','${classId}')">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('enrolledStudentsList').innerHTML = studentsList || '<div class="empty"><p>No students enrolled</p></div>';
+  // Sessions
+  const sessions = getAll('sessions').filter(s=>s.classId===classId).sort((a,b)=>b.createdAt-a.createdAt);
+  const sessHtml = sessions.map(s => {
+    const count = getAll('attendance').filter(a=>a.sessionId===s.id).length;
+    return `<div class="session-item">
+      <div>
+        <div style="font-size:13px;">${fmtDate(s.createdAt)}</div>
+        <div style="font-size:11px;color:var(--text3);">${count} present</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="badge ${s.status==='active'?'badge-green':'badge-blue'}">${s.status}</span>
+        <button class="btn btn-sm btn-secondary" onclick="showSessionDetail('${s.id}')">Detail</button>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('classSessionsList').innerHTML = sessHtml || '<div class="empty"><p>No sessions yet</p></div>';
+  navigate('page-class-detail');
+}
+
+function removeEnrollment(enrollId, classId) {
+  let enrs = getAll('enrollments');
+  enrs = enrs.filter(e=>e.id!==enrollId);
+  saveAll('enrollments', enrs);
+  openClassDetail(classId);
+  toast('Student removed','success');
+}
+
+function openEnrollModal() {
+  const users = getAll('users').filter(u=>u.role==='student');
+  const enrollments = getAll('enrollments').filter(e=>e.classId===currentClassId);
+  const enrolled = new Set(enrollments.map(e=>e.studentId));
+  const available = users.filter(u=>!enrolled.has(u.id));
+  const sel = document.getElementById('enrollStudentSelect');
+  sel.innerHTML = available.length ? available.map(u=>`<option value="${u.id}">${u.name} (${u.studentId||u.email})</option>`).join('') : '<option value="">No available students</option>';
+  openModal('enrollModal');
+}
+
+function enrollStudent() {
+  const studentId = document.getElementById('enrollStudentSelect').value;
+  if (!studentId) { toast('No student selected','error'); return; }
+  const enrs = getAll('enrollments');
+  enrs.push({ id: uid(), classId: currentClassId, studentId });
+  saveAll('enrollments', enrs);
+  closeModal('enrollModal');
+  openClassDetail(currentClassId);
+  toast('Student enrolled!','success');
+}
+
+// =========================================
+// SESSIONS & QR
+// =========================================
+let qrInterval = null;
+let activeSessionId = null;
+let qrCountdown = 0;
+const QR_DURATION = 300; // 5 minutes
+
+function startSession() {
+  const sessions = getAll('sessions');
+  // Close any active session for this class
+  sessions.forEach(s => { if (s.classId===currentClassId && s.status==='active') s.status='closed'; });
+  const token = genToken();
+  const sess = {
+    id: uid(),
+    classId: currentClassId,
+    teacherId: currentUser.id,
+    createdAt: Date.now(),
+    status: 'active',
+    token,
+    tokenExpiry: Date.now() + QR_DURATION*1000,
+    lateAfter: Date.now() + 15*60*1000
+  };
+  sessions.push(sess);
+  saveAll('sessions', sessions);
+  activeSessionId = sess.id;
+  openQRPage(sess);
+}
+
+function openQRPage(session) {
+  const cls = getAll('classes').find(c=>c.id===session.classId);
+  document.getElementById('qrClassName').textContent = cls?.name || 'Class';
+  document.getElementById('qrSessionDate').textContent = fmtDate(session.createdAt) + ' • ' + fmtTime(session.createdAt);
+  document.getElementById('sessionInfoRows').innerHTML = `
+    <div class="session-info-row"><span class="session-key">Class Code</span><span class="mono">${cls?.code}</span></div>
+    <div class="session-info-row"><span class="session-key">Session ID</span><span class="mono">${session.id.slice(0,8)}</span></div>
+    <div class="session-info-row"><span class="session-key">Status</span><span class="badge badge-green">Active</span></div>
+  `;
+  navigate('page-qr');
+  renderQR(session.token);
+  startQRTimer(session);
+}
+
+function renderQR(token) {
+  const qrEl = document.getElementById('qrCode');
+  qrEl.innerHTML = '';
+  const payload = JSON.stringify({ token, t: Date.now() });
+  new QRCode(qrEl, { text: payload, width: 200, height: 200, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+  document.getElementById('qrExpiredOverlay').classList.add('hidden');
+}
+
+function startQRTimer(session) {
+  stopQRTimer();
+  qrCountdown = Math.floor((session.tokenExpiry - Date.now()) / 1000);
+  if (qrCountdown <= 0) qrCountdown = QR_DURATION;
+  updateQRPresentList();
+  qrInterval = setInterval(() => {
+    qrCountdown--;
+    const pct = (qrCountdown / QR_DURATION) * 100;
+    const bar = document.getElementById('timerBar');
+    const txt = document.getElementById('timerText');
+    if (bar) bar.style.width = Math.max(0,pct) + '%';
+    if (bar) bar.style.background = pct > 50 ? 'var(--green)' : pct > 20 ? 'var(--amber)' : 'var(--red)';
+    if (txt) txt.textContent = Math.floor(qrCountdown/60)+':'+(qrCountdown%60+'').padStart(2,'0');
+    if (qrCountdown <= 0) {
+      document.getElementById('qrExpiredOverlay').classList.remove('hidden');
+      setTimeout(() => rotateToken(), 1500);
+    }
+    updateQRPresentList();
+  }, 1000);
+}
+
+function rotateToken() {
+  const sessions = getAll('sessions');
+  const sess = sessions.find(s=>s.id===activeSessionId);
+  if (!sess || sess.status!=='active') return;
+  sess.token = genToken();
+  sess.tokenExpiry = Date.now() + QR_DURATION*1000;
+  saveAll('sessions', sessions);
+  qrCountdown = QR_DURATION;
+  renderQR(sess.token);
+}
+
+function stopQRTimer() {
+  if (qrInterval) { clearInterval(qrInterval); qrInterval = null; }
+}
+
+function stopSessionAndGoBack() {
+  stopQRTimer();
+  if (activeSessionId) {
+    const sessions = getAll('sessions');
+    const sess = sessions.find(s=>s.id===activeSessionId);
+    if (sess) sess.status = 'closed';
+    saveAll('sessions', sessions);
+    activeSessionId = null;
+  }
+  if (currentClassId) openClassDetail(currentClassId);
+  else navigate('page-sessions');
+}
+
+function updateQRPresentList() {
+  if (!activeSessionId) return;
+  const attendance = getAll('attendance').filter(a=>a.sessionId===activeSessionId);
+  const users = getAll('users');
+  const el = document.getElementById('presentList');
+  if (!el) return;
+  el.innerHTML = attendance.map(a => {
+    const u = users.find(u=>u.id===a.studentId);
+    return `<span class="badge badge-green">✓ ${u?.name?.split(' ')[0]||'Student'}</span>`;
+  }).join('');
+}
+
+// =========================================
+// SESSIONS PAGE
+// =========================================
+function renderSessions() {
+  const classes = getAll('classes').filter(c=>c.teacherId===currentUser.id);
+  const sessions = getAll('sessions').filter(s=>s.teacherId===currentUser.id).sort((a,b)=>b.createdAt-a.createdAt);
+  const attendance = getAll('attendance');
+  const tbody = document.getElementById('sessionsTableBody');
+  tbody.innerHTML = sessions.map(s => {
+    const cls = classes.find(c=>c.id===s.classId);
+    const count = attendance.filter(a=>a.sessionId===s.id).length;
+    return `<tr>
+      <td><span style="color:var(--text)">${cls?.name||'?'}</span></td>
+      <td>${fmtDate(s.createdAt)} ${fmtTime(s.createdAt)}</td>
+      <td><span class="badge ${s.status==='active'?'badge-green':'badge-blue'}">${s.status}</span></td>
+      <td><span style="font-weight:600;color:var(--text)">${count}</span></td>
+      <td><button class="btn btn-sm btn-secondary" onclick="showSessionDetail('${s.id}')">View</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text3);">No sessions yet</td></tr>';
+}
+
+function showSessionDetail(sessionId) {
+  const sess = getAll('sessions').find(s=>s.id===sessionId);
+  const cls = getAll('classes').find(c=>c.id===sess?.classId);
+  const attendance = getAll('attendance').filter(a=>a.sessionId===sessionId);
+  const users = getAll('users');
+  const enrollments = getAll('enrollments').filter(e=>e.classId===sess?.classId);
+  document.getElementById('sessionDetailTitle').textContent = `${cls?.name} — ${fmtDate(sess.createdAt)}`;
+  const rows = enrollments.map(e => {
+    const u = users.find(u=>u.id===e.studentId);
+    const att = attendance.find(a=>a.studentId===e.studentId);
+    const status = att ? att.status : 'absent';
+    const badgeCls = status==='present'?'badge-green':status==='late'?'badge-amber':'badge-red';
+    return `<div class="att-row">
+      <div>
+        <div style="font-size:13px;font-weight:500;">${u?.name||'Unknown'}</div>
+        <div style="font-size:11px;color:var(--text3);">${u?.studentId||''}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        ${att ? `<span style="font-size:11px;color:var(--text3)">${fmtTime(att.scannedAt)}</span>` : ''}
+        <span class="badge ${badgeCls}">${status}</span>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('sessionDetailContent').innerHTML = `
+    <div style="margin-bottom:12px;font-size:13px;color:var(--text2);">
+      Present: <strong style="color:var(--green)">${attendance.filter(a=>a.status==='present').length}</strong> &nbsp;
+      Late: <strong style="color:var(--amber)">${attendance.filter(a=>a.status==='late').length}</strong> &nbsp;
+      Absent: <strong style="color:var(--red)">${enrollments.length - attendance.length}</strong>
+    </div>
+    ${rows}
+  `;
+  window._currentSessionDetail = sessionId;
+  openModal('sessionDetailModal');
+}
+
+function exportSessionCSV() {
+  const sessionId = window._currentSessionDetail;
+  const sess = getAll('sessions').find(s=>s.id===sessionId);
+  const cls = getAll('classes').find(c=>c.id===sess?.classId);
+  const attendance = getAll('attendance').filter(a=>a.sessionId===sessionId);
+  const enrollments = getAll('enrollments').filter(e=>e.classId===sess?.classId);
+  const users = getAll('users');
+  let csv = 'Student Name,Student ID,Status,Scanned At\n';
+  enrollments.forEach(e => {
+    const u = users.find(u=>u.id===e.studentId);
+    const att = attendance.find(a=>a.studentId===e.studentId);
+    csv += `"${u?.name||''}","${u?.studentId||''}","${att?att.status:'absent'}","${att?new Date(att.scannedAt).toLocaleString():''}"\n`;
+  });
+  downloadFile(`attendance_${cls?.code}_${fmtDateFile(sess.createdAt)}.csv`, csv, 'text/csv');
+}
+
+// =========================================
+// ATTENDANCE PAGE (Teacher)
+// =========================================
+function renderAttendancePage() {
+  const classes = getAll('classes').filter(c=>c.teacherId===currentUser.id);
+  const sessions = getAll('sessions').filter(s=>s.teacherId===currentUser.id);
+  const attendance = getAll('attendance');
+  const users = getAll('users');
+  // Populate filters
+  const filterClass = document.getElementById('filterClass');
+  const selectedClass = filterClass.value;
+  filterClass.innerHTML = '<option value="">All Classes</option>' + classes.map(c=>`<option value="${c.id}" ${selectedClass===c.id?'selected':''}>${c.name}</option>`).join('');
+
+  const filterSession = document.getElementById('filterSession');
+  const selectedSession = filterSession.value;
+  const filteredSessions = selectedClass ? sessions.filter(s=>s.classId===selectedClass) : sessions;
+  filterSession.innerHTML = '<option value="">All Sessions</option>' + filteredSessions.map(s=>{
+    const cls = classes.find(c=>c.id===s.classId);
+    return `<option value="${s.id}" ${selectedSession===s.id?'selected':''}>${cls?.code} — ${fmtDate(s.createdAt)}</option>`;
+  }).join('');
+
+  let filtered = attendance;
+  if (selectedClass) filtered = filtered.filter(a=>a.classId===selectedClass);
+  if (selectedSession) filtered = filtered.filter(a=>a.sessionId===selectedSession);
+
+  const tbody = document.getElementById('attendanceTableBody');
+  tbody.innerHTML = filtered.sort((a,b)=>b.scannedAt-a.scannedAt).map(a => {
+    const u = users.find(u=>u.id===a.studentId);
+    const cls = classes.find(c=>c.id===a.classId);
+    const sess = sessions.find(s=>s.id===a.sessionId);
+    const badgeCls = a.status==='present'?'badge-green':a.status==='late'?'badge-amber':'badge-red';
+    return `<tr>
+      <td><span style="color:var(--text)">${u?.name||'Unknown'}</span><br><span class="mono" style="font-size:11px">${u?.studentId||''}</span></td>
+      <td>${cls?.name||'?'}</td>
+      <td>${sess?fmtDate(sess.createdAt):'?'}</td>
+      <td>${fmtDateTime(a.scannedAt)}</td>
+      <td><span class="badge ${badgeCls}">${a.status}</span></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text3)">No records found</td></tr>';
+}
+
+function exportCSV() {
+  const classes = getAll('classes').filter(c=>c.teacherId===currentUser.id);
+  const sessions = getAll('sessions').filter(s=>s.teacherId===currentUser.id);
+  const attendance = getAll('attendance');
+  const users = getAll('users');
+  let csv = 'Student Name,Student ID,Class,Session Date,Scanned At,Status\n';
+  attendance.forEach(a => {
+    const u = users.find(u=>u.id===a.studentId);
+    const cls = classes.find(c=>c.id===a.classId);
+    const sess = sessions.find(s=>s.id===a.sessionId);
+    if (!cls || !sess) return;
+    csv += `"${u?.name||''}","${u?.studentId||''}","${cls.name}","${fmtDate(sess.createdAt)}","${new Date(a.scannedAt).toLocaleString()}","${a.status}"\n`;
+  });
+  downloadFile(`attendance_export_${fmtDateFile(Date.now())}.csv`, csv, 'text/csv');
+  toast('CSV exported!','success');
+}
+
+// =========================================
+// STUDENT DASHBOARD
+// =========================================
+function renderStudentDashboard() {
+  const enrollments = getAll('enrollments').filter(e=>e.studentId===currentUser.id);
+  const classes = getAll('classes').filter(c=>enrollments.find(e=>e.classId===c.id));
+  const sessions = getAll('sessions').filter(s=>classes.find(c=>c.id===s.classId));
+  const myAtt = getAll('attendance').filter(a=>a.studentId===currentUser.id);
+  const rate = sessions.length ? Math.round((myAtt.length/sessions.length)*100) : 0;
+
+  document.getElementById('studentGreeting').textContent = `Good ${getTimeOfDay()}, ${currentUser.name.split(' ')[0]} 👋`;
+  document.getElementById('studentStats').innerHTML = `
+    <div class="stat-card"><div class="stat-label">My Classes</div><div class="stat-value" style="color:var(--accent)">${classes.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Sessions Attended</div><div class="stat-value" style="color:var(--green)">${myAtt.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Total Sessions</div><div class="stat-value" style="color:var(--purple)">${sessions.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Attendance Rate</div><div class="stat-value" style="color:${rate>=80?'var(--green)':rate>=60?'var(--amber)':'var(--red)'}">${rate}%</div></div>
+  `;
+
+  document.getElementById('studentClassesList').innerHTML = classes.length ? classes.map(c => {
+    const clsSess = sessions.filter(s=>s.classId===c.id);
+    const clsAtt = myAtt.filter(a=>a.classId===c.id);
+    const pct = clsSess.length ? Math.round((clsAtt.length/clsSess.length)*100) : 0;
+    return `<div class="att-row">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="class-color-dot" style="background:${c.color};width:10px;height:10px;"></div>
+        <div>
+          <div style="font-size:13px;font-weight:500;">${c.name}</div>
+          <div style="font-size:11px;color:var(--text3);">${c.code}</div>
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:13px;font-weight:600;color:${pct>=80?'var(--green)':pct>=60?'var(--amber)':'var(--red)'}">${pct}%</div>
+        <div style="font-size:11px;color:var(--text3);">${clsAtt.length}/${clsSess.length}</div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty"><p>Not enrolled in any classes yet</p></div>';
+
+  const recentAtt = myAtt.sort((a,b)=>b.scannedAt-a.scannedAt).slice(0,5);
+  document.getElementById('studentRecentAtt').innerHTML = recentAtt.length ? recentAtt.map(a => {
+    const cls = classes.find(c=>c.id===a.classId);
+    const badgeCls = a.status==='present'?'badge-green':a.status==='late'?'badge-amber':'badge-red';
+    return `<div class="att-row">
+      <div>
+        <div style="font-size:13px">${cls?.name||'Unknown'}</div>
+        <div style="font-size:11px;color:var(--text3)">${fmtDateTime(a.scannedAt)}</div>
+      </div>
+      <span class="badge ${badgeCls}">${a.status}</span>
+    </div>`;
+  }).join('') : '<div class="empty"><p>No attendance records yet</p></div>';
+}
+
+// =========================================
+// QR SCANNER (Student)
+// =========================================
+let videoStream = null;
+let scanInterval = null;
+
+function initScanner() {
+  document.getElementById('scannerAlert').innerHTML = '';
+}
+
+async function startCamera() {
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    const video = document.getElementById('video');
+    video.srcObject = videoStream;
+    document.getElementById('startCamBtn').classList.add('hidden');
+    document.getElementById('stopCamBtn').classList.remove('hidden');
+    startScanLoop();
+    showAlert('scannerAlert','Camera active — point at QR code','info');
+  } catch(e) {
+    showAlert('scannerAlert','Camera access denied. Use manual token entry below.','error');
+  }
+}
+
+function stopCamera() {
+  if (videoStream) { videoStream.getTracks().forEach(t=>t.stop()); videoStream = null; }
+  if (scanInterval) { clearInterval(scanInterval); scanInterval = null; }
+  const v = document.getElementById('video');
+  if (v) v.srcObject = null;
+  const startBtn = document.getElementById('startCamBtn');
+  const stopBtn = document.getElementById('stopCamBtn');
+  if (startBtn) startBtn.classList.remove('hidden');
+  if (stopBtn) stopBtn.classList.add('hidden');
+}
+
+function startScanLoop() {
+  if (scanInterval) clearInterval(scanInterval);
+  scanInterval = setInterval(async () => {
+    const video = document.getElementById('video');
+    if (!video || !videoStream) return;
+    if (video.readyState < 2) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+    try {
+      if (!window.jsQR) return;
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height);
+      if (code) {
+        clearInterval(scanInterval);
+        scanInterval = null;
+        processQRData(code.data);
+      }
+    } catch(e) {}
+  }, 500);
+}
+
+function submitManualToken() {
+  const token = document.getElementById('manualToken').value.trim();
+  if (!token) { showAlert('scannerAlert','Please enter a token','error'); return; }
+  processQRData(JSON.stringify({ token }));
+}
+
+function processQRData(data) {
+  stopCamera();
+  let token;
+  try {
+    const parsed = JSON.parse(data);
+    token = parsed.token;
+  } catch {
+    token = data;
+  }
+  const result = recordAttendance(token, currentUser.id);
+  if (result.success) {
+    showAlert('scannerAlert', `✓ ${result.message}`, 'success');
+    toast(result.message, 'success');
+  } else {
+    showAlert('scannerAlert', result.message, 'error');
+    toast(result.message, 'error');
+  }
+}
+
+function recordAttendance(token, studentId) {
+  const sessions = getAll('sessions');
+  const sess = sessions.find(s => s.token === token && s.status === 'active');
+  if (!sess) return { success: false, message: 'Invalid or expired QR code. Ask teacher to refresh.' };
+  if (Date.now() > sess.tokenExpiry) return { success: false, message: 'QR code has expired. Ask teacher to refresh.' };
+  const enrollments = getAll('enrollments');
+  if (!enrollments.find(e=>e.classId===sess.classId && e.studentId===studentId))
+    return { success: false, message: 'You are not enrolled in this class.' };
+  const attendance = getAll('attendance');
+  if (attendance.find(a=>a.sessionId===sess.id && a.studentId===studentId))
+    return { success: false, message: 'You have already recorded attendance for this session.' };
+  const now = Date.now();
+  const status = now > sess.lateAfter ? 'late' : 'present';
+  attendance.push({ id: uid(), sessionId: sess.id, studentId, classId: sess.classId, scannedAt: now, status });
+  saveAll('attendance', attendance);
+  const cls = getAll('classes').find(c=>c.id===sess.classId);
+  return { success: true, message: `Attendance recorded${status==='late'?' (late)':''} for ${cls?.name}!` };
+}
+
+// =========================================
+// MY ATTENDANCE (Student)
+// =========================================
+function renderMyAttendance() {
+  const myAtt = getAll('attendance').filter(a=>a.studentId===currentUser.id).sort((a,b)=>b.scannedAt-a.scannedAt);
+  const enrollments = getAll('enrollments').filter(e=>e.studentId===currentUser.id);
+  const classes = getAll('classes').filter(c=>enrollments.find(e=>e.classId===c.id));
+  const sessions = getAll('sessions').filter(s=>classes.find(c=>c.id===s.classId));
+  const present = myAtt.filter(a=>a.status==='present').length;
+  const late = myAtt.filter(a=>a.status==='late').length;
+  const rate = sessions.length ? Math.round((myAtt.length/sessions.length)*100) : 0;
+  document.getElementById('myAttStats').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Present</div><div class="stat-value" style="color:var(--green)">${present}</div></div>
+    <div class="stat-card"><div class="stat-label">Late</div><div class="stat-value" style="color:var(--amber)">${late}</div></div>
+    <div class="stat-card"><div class="stat-label">Absent</div><div class="stat-value" style="color:var(--red)">${sessions.length-myAtt.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Rate</div><div class="stat-value" style="color:${rate>=80?'var(--green)':rate>=60?'var(--amber)':'var(--red)'}">${rate}%</div></div>
+  `;
+  const tbody = document.getElementById('myAttTableBody');
+  tbody.innerHTML = myAtt.map(a => {
+    const cls = classes.find(c=>c.id===a.classId);
+    const sess = sessions.find(s=>s.id===a.sessionId);
+    const badgeCls = a.status==='present'?'badge-green':a.status==='late'?'badge-amber':'badge-red';
+    return `<tr>
+      <td style="color:var(--text)">${cls?.name||'?'}</td>
+      <td>${sess?fmtDate(sess.createdAt):'?'}</td>
+      <td>${fmtDateTime(a.scannedAt)}</td>
+      <td><span class="badge ${badgeCls}">${a.status}</span></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text3)">No attendance records</td></tr>';
+}
+
+// =========================================
+// HELPERS
+// =========================================
+function fmtDate(ts) { return new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
+function fmtTime(ts) { return new Date(ts).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}); }
+function fmtDateTime(ts) { return new Date(ts).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); }
+function fmtDateFile(ts) { return new Date(ts).toISOString().slice(0,10); }
+function getTimeOfDay() { const h=new Date().getHours(); return h<12?'morning':h<18?'afternoon':'evening'; }
+
+function showAlert(containerId, msg, type) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  el.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+}
+
+function toast(msg, type='success') {
+  const wrap = document.getElementById('toastWrap');
+  const div = document.createElement('div');
+  div.className = `toast ${type}`;
+  div.innerHTML = `<span>${type==='success'?'✓':'✕'}</span> ${msg}`;
+  wrap.appendChild(div);
+  setTimeout(() => div.remove(), 3500);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function downloadFile(name, content, mime) {
+  const blob = new Blob([content], {type: mime});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+}
+
+// Close modals on background click
+document.querySelectorAll('.modal-bg').forEach(m => m.addEventListener('click', e => { if(e.target===m) m.classList.remove('open'); }));
+
+// Auto-launch if logged in
+if (currentUser) launchApp();
+</script>
+
+<!-- jsQR for camera scanning -->
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+
+</body>
+</html>
